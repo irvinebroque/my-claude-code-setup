@@ -5,7 +5,7 @@
 - **Project Name**: [PROJECT_NAME]
 - **Description**: [BRIEF_DESCRIPTION]
 - **Database**: Convex
-- **Hosting**: Cloudflare Pages
+- **Hosting**: Cloudflare Workers (or Cloudflare Pages)
 - **Auth Provider**: Clerk (recommended) / Convex Auth / Custom
 
 ---
@@ -21,7 +21,7 @@
 ### MCP Tools (if available)
 
 - **context7 MCP**: Query for latest Convex documentation
-- **Cloudflare MCP**: Search Cloudflare Pages deployment docs
+- **Cloudflare MCP**: Search Cloudflare Workers and Pages deployment docs
 
 ### Documentation URLs (for web fetch if no MCP)
 
@@ -71,10 +71,17 @@ Fetch and read these URLs to verify current APIs:
 | Clerk Next.js | <https://clerk.com/docs/reference/nextjs/overview> |
 | Clerk React | <https://clerk.com/docs/reference/react/overview> |
 
-**Cloudflare Pages Deployment:**
+**Cloudflare Deployment (Workers & Pages):**
 
 | Resource | URL |
 | ---------- | ----- |
+| Workers Overview | <https://developers.cloudflare.com/workers/> |
+| Workers Static Assets | <https://developers.cloudflare.com/workers/static-assets/> |
+| Workers Builds (Git CI/CD) | <https://developers.cloudflare.com/workers/ci-cd/builds/> |
+| Cloudflare CLI (`cf`) | <https://developers.cloudflare.com/cf/> |
+| [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) | <https://developers.cloudflare.com/cf/projects/cloudflare-config/> |
+| Next.js on Workers (`vinext`) | <https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/> |
+| React + Vite on Workers | <https://developers.cloudflare.com/workers/framework-guides/web-apps/react/> |
 | Pages Overview | <https://developers.cloudflare.com/pages/> |
 | Next.js on Pages | <https://developers.cloudflare.com/pages/framework-guides/nextjs/> |
 | Build Configuration | <https://developers.cloudflare.com/pages/configuration/build-configuration/> |
@@ -1016,19 +1023,93 @@ const sendMessage = useMutation(api.messages.send).withOptimisticUpdate(
 
 ---
 
-## Cloudflare Pages Deployment
+## Cloudflare Deployment (Workers & Pages)
 
 ### Deployment Architecture
 
 **Hybrid Deployment Pattern:**
 
-- **Frontend**: Deployed on Cloudflare Pages (global edge network)
+- **Frontend**: Deployed on Cloudflare Workers (Static Assets + edge compute) or Cloudflare Pages
 - **Backend**: Hosted on Convex (managed functions + database)
 - **Benefits**: Geographic distribution, automatic scaling, zero DevOps
 
+### Option 1: Cloudflare Workers (Recommended)
+
+**VERIFY at:** <https://developers.cloudflare.com/workers/static-assets/> | <https://developers.cloudflare.com/cf/>
+
+**React + Vite with `cf` CLI (Automatic Configuration):**
+
+```bash
+# Install cf CLI globally (requires Node.js 22.18+; Bun not supported)
+npm install --global cf
+
+# Auto-detect Vite, generate cloudflare.config.ts, and add @cloudflare/vite-plugin
+cf init .
+
+# Develop locally and deploy to Workers
+cf dev
+cf deploy
+
+# Or deploy a prebuilt static output directory directly:
+npm run build
+cf deploy ./dist
+```
+
+For client-side SPA routing, configure `assets.notFoundHandling` in `cloudflare.config.ts` (requires `"type": "module"` in `package.json`):
+
+```typescript
+import { defineConfig } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    name: "my-convex-app",
+    compatibilityDate: "2026-04-01",
+    assets: {
+      notFoundHandling: "single-page-application",
+    },
+  },
+});
+```
+
+**Next.js on Cloudflare Workers (`vinext`):**
+
+**VERIFY at:** <https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/> | <https://vinext.dev/>
+
+```bash
+npx vinext check                  # Check Next.js compatibility
+npx vinext init                   # Configure Next.js for Cloudflare Workers
+npm run dev:vinext                # Local development
+npm run build:vinext              # Production build
+npx @vinext/cloudflare deploy     # Deploy to Cloudflare Workers
+
+# Or for static Next.js exports (output: "export"):
+npm run build
+cf deploy ./out
+```
+
+**Git CI/CD via Workers Builds:**
+
+1. Dashboard → **Workers & Pages → Create → Workers → Connect a Git repository**
+2. Select your GitHub repository (Workers Builds also auto-configures repos without a config file)
+3. Set build environment variables (`NEXT_PUBLIC_CONVEX_URL` for Next.js or `VITE_CONVEX_URL` for Vite)
+4. Push to deploy — production deploys on the main branch and Preview URLs build for branches/PRs
+
+**GitHub Actions / CI (`cf` CLI):**
+
+Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` ([`cf` in CI](https://developers.cloudflare.com/cf/ci/)):
+
+```bash
+npx cf build
+npx cf deploy --prebuilt --mode production
+# Or for prebuilt static sites:
+npx cf deploy ./dist
+```
+
+### Option 2: Cloudflare Pages
+
 **VERIFY at:** <https://developers.cloudflare.com/pages/framework-guides/nextjs/>
 
-### Setup Steps
+#### Setup Steps
 
 **1. Create Cloudflare Pages Project:**
 
@@ -3292,7 +3373,7 @@ npx convex env set STRIPE_SECRET_KEY sk_live_... --prod
 # .env.local (development)
 NEXT_PUBLIC_CONVEX_URL=https://dev-deployment.convex.cloud
 
-# Cloudflare Pages (production)
+# Cloudflare Workers / Pages (production)
 NEXT_PUBLIC_CONVEX_URL=https://prod-deployment.convex.cloud
 ```
 
@@ -3746,10 +3827,17 @@ Project Setup:
 - [ ] Verified authentication provider integration (Clerk / Convex Auth / Custom)
 ```
 
-### Cloudflare Pages Configuration
+### Cloudflare Workers / Pages Configuration
 
 ```text
-Pages Setup:
+Workers Setup (Recommended):
+- [ ] Configured Workers via `cf init .` (React/Vite) or `npx vinext init` (Next.js)
+- [ ] Connected Git repository via Workers Builds (or configured `cf deploy` in CI)
+- [ ] Set environment variable: NEXT_PUBLIC_CONVEX_URL or VITE_CONVEX_URL (production URL)
+- [ ] Configured custom domain (if applicable)
+- [ ] Verified build & deploy succeeds on Cloudflare Workers
+
+Pages Setup (Existing / Alternative):
 - [ ] Created Cloudflare Pages project
 - [ ] Connected GitHub repository
 - [ ] Configured build command (npm run build)
@@ -3814,7 +3902,7 @@ Environment Consistency:
 - [ ] Staging environment uses staging Convex deployment (if applicable)
 - [ ] Production environment uses production Convex deployment
 - [ ] Each environment has separate environment variables
-- [ ] Cloudflare Pages preview deployments use dev Convex URL
+- [ ] Cloudflare Workers / Pages preview deployments use dev Convex URL
 - [ ] Production branch triggers production deployment
 ```
 
@@ -4140,7 +4228,7 @@ npx convex import --table tasks ./data/tasks.jsonl
 
 **When to Use Convex:**
 
-- JAMstack architecture (Cloudflare Pages + Convex backend)
+- JAMstack / full-stack edge architecture (Cloudflare Workers or Pages + Convex backend)
 - Real-time collaborative applications
 - Type-safe full-stack development
 - Rapid prototyping with instant backend
@@ -4148,6 +4236,6 @@ npx convex import --table tasks ./data/tasks.jsonl
 
 **Integration Architecture:**
 
-- **Frontend**: Cloudflare Pages (global edge, static assets)
+- **Frontend**: Cloudflare Workers (Static Assets + edge compute) or Cloudflare Pages
 - **Backend**: Convex (managed functions, database, real-time)
 - **Benefits**: Geographic distribution, automatic scaling, zero infrastructure management

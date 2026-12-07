@@ -14,9 +14,10 @@
 2. **Lookup current documentation** for the detected stack before implementing
 3. **Never assume** API signatures, binding syntax, or SDK methods
 
-### MCP Tools (if available)
+### MCP Tools & CLI Discovery (if available)
 - **context7 MCP**: Query for latest documentation
 - **Cloudflare MCP**: List/create resources, search docs, verify resource IDs
+- **`cf` CLI discovery**: Run `cf cli search "<task>"` (local, no credentials), `cf schema <command>`, and `cf docs search "<question>"` to verify exact command flags and docs before running commands
 
 ### Documentation URLs (for web fetch if no MCP)
 Fetch and read these URLs to verify current APIs:
@@ -25,6 +26,13 @@ Fetch and read these URLs to verify current APIs:
 | Service | URL |
 |---------|-----|
 | Workers | https://developers.cloudflare.com/workers/ |
+| Workers Static Assets | https://developers.cloudflare.com/workers/static-assets/ |
+| Workers Builds (Git CI/CD) | https://developers.cloudflare.com/workers/ci-cd/builds/ |
+| Cloudflare CLI (`cf`) | https://developers.cloudflare.com/cf/ |
+| [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) | https://developers.cloudflare.com/cf/projects/cloudflare-config/ |
+| `cf` for Coding Agents | https://developers.cloudflare.com/cf/agents/ |
+| `cf` in CI/CD | https://developers.cloudflare.com/cf/ci/ |
+| Migrate Wrangler to `cf` | https://developers.cloudflare.com/cf/wrangler/migrate/ |
 | D1 (SQLite) | https://developers.cloudflare.com/d1/ |
 | D1 Get Started | https://developers.cloudflare.com/d1/get-started/ |
 | KV | https://developers.cloudflare.com/kv/ |
@@ -34,14 +42,14 @@ Fetch and read these URLs to verify current APIs:
 | Workers AI | https://developers.cloudflare.com/workers-ai/ |
 | Hyperdrive | https://developers.cloudflare.com/hyperdrive/ |
 | Workflows | https://developers.cloudflare.com/workflows/ |
+| Sandbox SDK | https://developers.cloudflare.com/sandbox/ |
+| Sandbox Get Started | https://developers.cloudflare.com/sandbox/get-started/ |
+| Containers | https://developers.cloudflare.com/containers/ |
 | Pages | https://developers.cloudflare.com/pages/ |
 | Pages Git Integration | https://developers.cloudflare.com/pages/get-started/git-integration/ |
 | Pages Functions | https://developers.cloudflare.com/pages/functions/ |
 | Pages Functions Config | https://developers.cloudflare.com/pages/functions/wrangler-configuration/ |
 | Wrangler Config | https://developers.cloudflare.com/workers/wrangler/configuration/ |
-| Sandbox SDK | https://developers.cloudflare.com/sandbox/ |
-| Sandbox Get Started | https://developers.cloudflare.com/sandbox/get-started/ |
-| Containers | https://developers.cloudflare.com/containers/ |
 
 **Clerk Authentication:**
 | Resource | URL |
@@ -57,6 +65,12 @@ Fetch and read these URLs to verify current APIs:
 | Framework | URL |
 |-----------|-----|
 | Hono on Workers | https://hono.dev/docs/getting-started/cloudflare-workers |
+| Next.js on Workers (`vinext`) | https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/ |
+| `vinext` Docs | https://vinext.dev/ |
+| React + Vite on Workers | https://developers.cloudflare.com/workers/framework-guides/web-apps/react/ |
+| React Router / Remix on Workers | https://developers.cloudflare.com/workers/framework-guides/web-apps/react-router/ |
+| Astro on Workers | https://developers.cloudflare.com/workers/framework-guides/web-apps/astro/ |
+| SvelteKit on Workers | https://developers.cloudflare.com/workers/framework-guides/web-apps/sveltekit/ |
 | Next.js on Pages | https://developers.cloudflare.com/pages/framework-guides/nextjs/ |
 | Remix on Pages | https://developers.cloudflare.com/pages/framework-guides/deploy-a-remix-site/ |
 | Astro on Pages | https://developers.cloudflare.com/pages/framework-guides/deploy-an-astro-site/ |
@@ -71,42 +85,63 @@ Fetch and read these URLs to verify current APIs:
 
 ## Project Detection & Setup
 
+### CLI Selection Rule
+- **`cloudflare.config.ts` exists**: Use the `cf` CLI (`cf dev`, `cf build`, `cf deploy`).
+- **No Cloudflare config file exists**: Use the `cf` CLI and start with automatic configuration (`cf init .` or `cf deploy`). Do not hand-author `wrangler.jsonc` or `cloudflare.config.ts` from scratch just to get started.
+- **`wrangler.jsonc` / `wrangler.json` / `wrangler.toml` exists (and no `cloudflare.config.ts`)**: Keep Wrangler for `dev`/`build`/`deploy` (or convert first with `cf migrate --dry-run` and `cf migrate`). Do not run `cf init .`, `cf dev`, or `cf deploy` directly in an unmigrated Wrangler project.
+
 ### Step 1: Detect Existing Project Type
 Inspect project files to determine language/framework:
 
 ```
-File Found                -> Stack              -> Action
------------------------------------------------------------------
-package.json              -> Node.js/TypeScript -> Check dependencies for framework
-  - "hono"                -> Hono               -> Fetch Hono + CF Workers docs
-  - "next"                -> Next.js            -> Fetch Next.js + CF Pages docs  
-  - "@remix-run/*"        -> Remix              -> Fetch Remix + CF Pages docs
-  - "astro"               -> Astro              -> Fetch Astro + CF Pages docs
-  - No framework          -> Raw Worker         -> Fetch Workers docs only
+File Found                   -> Stack              -> Action
+--------------------------------------------------------------------
+cloudflare.config.ts         -> Existing cf app    -> Use cf CLI (cf dev / cf build / cf deploy)
+wrangler.toml/.jsonc         -> Existing Wrangler  -> Follow Wrangler config (or run cf migrate)
 
-requirements.txt          -> Python Workers     -> Add compatibility_flags: ["python_workers"]
-pyproject.toml            -> Python Workers     -> Add compatibility_flags: ["python_workers"]
-go.mod                    -> Go (WASM)          -> Fetch Go Workers docs
-Cargo.toml                -> Rust (WASM)        -> Fetch Rust Workers docs
-wrangler.toml/.jsonc      -> Existing config    -> Follow existing patterns
+package.json                 -> Node.js/TypeScript -> Check dependencies for framework
+  - "hono"                   -> Hono               -> Fetch Hono + CF Workers docs; run cf init .
+  - "next"                   -> Next.js            -> Use vinext on Workers (npx vinext check / init;
+                                                      or cf deploy ./out for static exports)
+  - "react-router" /
+    "@remix-run/*"           -> React Router/Remix -> Fetch React Router on Workers docs; run cf init .
+  - "astro"                  -> Astro              -> Fetch Astro on Workers docs
+  - "@sveltejs/kit"          -> SvelteKit          -> Fetch SvelteKit on Workers docs
+  - "vite"                   -> Vite / SPA         -> Run cf init . (configures @cloudflare/vite-plugin)
+  - No framework             -> Raw Worker         -> Fetch Workers + cf CLI docs; run cf init .
 
-index.html (no package.json) -> Static HTML     -> Use Pages Git Integration (no build)
-*.html files only         -> Static HTML        -> Use Pages Git Integration (no build)
+requirements.txt             -> Python Workers     -> Add compatibilityFlags: ["python_workers"]
+pyproject.toml               -> Python Workers     -> Add compatibilityFlags: ["python_workers"]
+go.mod                       -> Go (WASM)          -> Fetch Go Workers docs
+Cargo.toml                   -> Rust (WASM)        -> Fetch Rust Workers docs
+
+index.html (no package.json) -> Static HTML        -> Deploy via Workers Static Assets (cf deploy . or
+                                                      Workers Builds Git integration); or Pages Git Integration
+*.html files only            -> Static HTML        -> Deploy via Workers Static Assets (cf deploy . or
+                                                      Workers Builds Git integration); or Pages Git Integration
 ```
 
-### Step 2: New Project Setup (if no manifest files)
+### Step 2: New Project or Automatic Configuration
 ```bash
-# Create new Workers project
-npm create cloudflare@latest -- my-app
+# Install the Cloudflare CLI globally (requires Node.js 22.18+; Bun not supported)
+npm install --global cf
 
-# Or with specific template
+# Create a new Workers project (scaffolds src/index.ts, cloudflare.config.ts, vite.config.ts)
+cf init my-app
+
+# Or auto-configure an existing project (detects framework/output dir & generates cloudflare.config.ts)
+cf init .
+
+# Or scaffold a framework starter with C3
 npm create cloudflare@latest -- my-app --template hono
+npm create cloudflare@latest -- my-next-app --framework=next  # Next.js on Workers with vinext
 ```
 
 ### Step 3: Install Dependencies (after detection)
 ```bash
-# Core (always needed for local dev)
-npm install wrangler --save-dev
+# Core CLI (global) + local dev dependency when importing cf/config (added automatically by cf init)
+npm install --global cf
+npm install cf --save-dev
 
 # Hono (if using)
 npm install hono
@@ -124,84 +159,167 @@ npm install drizzle-kit --save-dev
 
 ---
 
-## Wrangler Configuration
+## Project Configuration (`cloudflare.config.ts`)
 
-### Config File (wrangler.jsonc preferred)
+Start with `cf init my-app` (new project) or `cf init .` (existing project) so `cf` generates `cloudflare.config.ts` automatically. Customize it only when adding bindings, triggers, asset routing, or environment modes.
+
+> **Requirements:** Set `"type": "module"` in `package.json`, and add `.cloudflare/` to `.gitignore`. `cloudflare.config.ts` does not have an `assets.directory` field — static assets come from Vite's build (`@cloudflare/vite-plugin` / `publicDir`), `cf init .`, or positional `cf deploy ./dist`.
+
+### Generated / Minimal `cloudflare.config.ts`
+```typescript
+// Reference: https://developers.cloudflare.com/cf/projects/cloudflare-config/
+import { defineConfig } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+export default defineConfig({
+  worker: {
+    name: "project-name",
+    entrypoint,
+    compatibilityDate: "2026-04-01",
+    compatibilityFlags: ["nodejs_compat"],
+  },
+});
+```
+
+### Binding & Trigger Builders (`cloudflare.config.ts`)
+
+Add bindings under `worker.env`, event triggers under `worker.triggers`, and Durable Object / Workflow declarations under `worker.exports`:
+
+```typescript
+import { bindings, defineConfig, defineContainer, exports, triggers } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+// Optional: Container (e.g. Sandbox SDK)
+const sandboxContainer = defineContainer({
+  name: "sandbox",
+  image: { dockerfile: "./Dockerfile" },
+  instanceType: "lite",
+  maxInstances: 5,
+});
+
+export default defineConfig({
+  worker: {
+    name: "project-name",
+    entrypoint,
+    compatibilityDate: "2026-04-01",
+    compatibilityFlags: ["nodejs_compat"],
+    // Static assets runtime behavior (SPAs: "single-page-application"; static sites with 404.html: "404-page")
+    assets: {
+      notFoundHandling: "single-page-application",
+    },
+    env: {
+      APP_URL: bindings.text("https://example.com"),
+      CLERK_SECRET_KEY: bindings.secret(),
+      CLERK_PUBLISHABLE_KEY: bindings.secret(),
+      DB: bindings.d1({ name: "my-db", id: "UUID_HERE" }),
+      KV: bindings.kv({ id: "NAMESPACE_ID" }),
+      BUCKET: bindings.r2({ bucketName: "my-bucket" }),
+      MY_DO: bindings.durableObject({ worker: "project-name", exportName: "MyDurableObject" }),
+      QUEUE: bindings.queue({ name: "my-queue" }),
+      AI: bindings.ai(),
+      HYPERDRIVE: bindings.hyperdrive({ id: "HYPERDRIVE_ID" }),
+    },
+    exports: {
+      MyDurableObject: exports.durableObject({ storage: "sqlite" }),
+      Sandbox: exports.durableObject({ storage: "sqlite", container: sandboxContainer }),
+    },
+    triggers: [
+      triggers.queue({ name: "my-queue", maxBatchSize: 10 }),
+      triggers.scheduled({ schedule: "0 * * * *" }),
+    ],
+  },
+  containers: [sandboxContainer],
+});
+```
+
+### Existing Wrangler Projects (`wrangler.jsonc`)
+
+Only use `wrangler.jsonc` / `wrangler.toml` in projects that already have a Wrangler configuration file (or convert to `cloudflare.config.ts` with `cf migrate --dry-run` followed by `cf migrate`).
+
 ```jsonc
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "project-name",
   "main": "src/index.ts",
   "compatibility_date": "2024-12-01",
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "my-db", "database_id": "UUID_HERE" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "NAMESPACE_ID", "preview_id": "PREVIEW_ID" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "my-bucket" }],
+  "durable_objects": { "bindings": [{ "name": "MY_DO", "class_name": "MyDurableObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MyDurableObject"] }],
+  "queues": {
+    "producers": [{ "binding": "QUEUE", "queue": "my-queue" }],
+    "consumers": [{ "queue": "my-queue", "max_batch_size": 10 }]
+  },
+  "ai": { "binding": "AI" },
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "HYPERDRIVE_ID" }],
+  "assets": { "directory": "./public" }
 }
 ```
 
-### Binding Configurations
+---
 
-**D1 Database:**
-```jsonc
-"d1_databases": [
-  { "binding": "DB", "database_name": "my-db", "database_id": "UUID_HERE" }
-]
+## Cloudflare Workers: Static Assets & Workers Builds
+
+Deploy static HTML sites, SPAs, and full-stack web apps directly on Cloudflare Workers with Static Assets and Git-connected Workers Builds.
+
+### Documentation
+| Resource | URL |
+|----------|-----|
+| Workers Static Assets | https://developers.cloudflare.com/workers/static-assets/ |
+| Workers Builds (Git CI/CD) | https://developers.cloudflare.com/workers/ci-cd/builds/ |
+| `cf` Develop & Deploy | https://developers.cloudflare.com/cf/projects/ |
+| `cf` in CI | https://developers.cloudflare.com/cf/ci/ |
+
+### CLI Workflow (Automatic Configuration)
+```bash
+# Pure static HTML or prebuilt SSG output (e.g., ./dist, ./public, ./site)
+cf deploy .
+cf deploy ./dist
+
+# Vite / full-stack app: auto-detect framework, generate cloudflare.config.ts, develop, and deploy
+cf init .
+cf dev
+cf deploy
 ```
 
-**KV Namespace:**
-```jsonc
-"kv_namespaces": [
-  { "binding": "KV", "id": "NAMESPACE_ID", "preview_id": "PREVIEW_ID" }
-]
+> **Note:** For static site generators not auto-detected before building, run your build command first (e.g. `npm run build`), then deploy the output directory with `cf deploy ./dist` (or run `cf init .` after building).
+
+### Setup via Workers Builds (GitHub / GitLab CI/CD)
+1. Go to **Cloudflare Dashboard > Workers & Pages > Create > Workers > Connect a Git repository**
+2. Select your repository (Workers Builds also auto-configures repos without a config file)
+3. Configure build & deploy commands (e.g., `npm run build` and `npx cf deploy` or `npx cf deploy ./dist`)
+4. Push to deploy — production deploys on the main branch and Preview URLs build for branches/PRs
+
+### Adding API Routes Alongside Static Assets
+With Workers Static Assets, one Worker serves both static assets and API routes (no separate `functions/` directory required). `_headers` and `_redirects` in your static assets directory are supported, and SPA fallback or custom 404 pages are configured via `worker.assets.notFoundHandling` (`"single-page-application"` or `"404-page"`) in `cloudflare.config.ts`.
+
+### Next.js on Cloudflare Workers (`vinext`)
+Use [`vinext`](https://vinext.dev/) ([Next.js on Workers guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/)) for Next.js SSR, App Router, Pages Router, and Server Actions on Workers:
+
+```bash
+npx vinext check                  # Check compatibility in an existing Next.js app
+npx vinext init                   # Non-destructive setup for Cloudflare Workers
+npm run dev:vinext                # Local development
+npm run build:vinext              # Production build
+npx @vinext/cloudflare deploy     # Deploy to Cloudflare Workers
+
+# Or for static Next.js exports (output: "export"):
+npm run build
+cf deploy ./out
 ```
 
-**R2 Bucket:**
-```jsonc
-"r2_buckets": [
-  { "binding": "BUCKET", "bucket_name": "my-bucket" }
-]
-```
+### GitHub Actions / CI Deployment
+Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in CI secrets ([`cf` in CI](https://developers.cloudflare.com/cf/ci/)):
 
-**Durable Objects:**
-```jsonc
-"durable_objects": {
-  "bindings": [{ "name": "MY_DO", "class_name": "MyDurableObject" }]
-},
-"migrations": [{ "tag": "v1", "new_classes": ["MyDurableObject"] }]
-```
+```bash
+# Build & deploy a configured Workers project
+npx cf build
+npx cf deploy --prebuilt --mode production
 
-**Queues:**
-```jsonc
-"queues": {
-  "producers": [{ "binding": "QUEUE", "queue": "my-queue" }],
-  "consumers": [{ "queue": "my-queue", "max_batch_size": 10 }]
-}
-```
-
-**Workers AI:**
-```jsonc
-"ai": { "binding": "AI" }
-```
-
-**Hyperdrive (external Postgres):**
-```jsonc
-"hyperdrive": [
-  { "binding": "HYPERDRIVE", "id": "HYPERDRIVE_ID" }
-]
-```
-
-**Static Assets:**
-```jsonc
-"assets": { "directory": "./public" }
-```
-
-**Sandbox SDK (Containers):**
-```jsonc
-"containers": [
-  { "class_name": "Sandbox", "image": "./Dockerfile", "instance_type": "lite", "max_instances": 5 }
-],
-"durable_objects": {
-  "bindings": [{ "class_name": "Sandbox", "name": "Sandbox" }]
-},
-"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sandbox"] }]
+# Or deploy a prebuilt static output directory
+npx cf deploy ./dist
 ```
 
 ---
@@ -549,10 +667,16 @@ async function execWithRetry(sandbox, cmd) {
 
 ### CLI Commands
 ```bash
-wrangler dev                  # Local dev (requires Docker)
-wrangler deploy               # Deploy to production
-wrangler containers list      # Check container status
-wrangler tail                 # Monitor logs
+cf dev                              # Local dev (requires Docker)
+cf deploy                           # Deploy to production
+cf containers applications list     # Check container applications
+cf observability tail --worker <name>  # Stream live logs (requires Workers Logs)
+
+# Existing Wrangler projects:
+wrangler dev
+wrangler deploy
+wrangler containers list
+wrangler tail
 ```
 
 ### Gotchas
@@ -575,10 +699,25 @@ wrangler tail                 # Monitor logs
 
 ### Generate Types
 ```bash
+# cf CLI projects (writes .cloudflare/types/index.d.ts; Vite plugin also updates it on cf dev/build)
+cf workers types
+
+# Existing Wrangler projects (writes worker-configuration.d.ts)
 wrangler types
 ```
 
-Creates `worker-configuration.d.ts`. Define your Env interface:
+Include the generated types directory in `tsconfig.json` for `cf` projects:
+```json
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["src", "cloudflare.config.ts", ".cloudflare/types"]
+}
+```
+
+Or define an explicit `Env` interface when needed:
 
 ```typescript
 // src/types.ts
@@ -605,6 +744,13 @@ CLERK_PUBLISHABLE_KEY=pk_test_xxx
 
 Production:
 ```bash
+# cf CLI (single secret or bulk upload with deploy)
+cf workers secrets update CLERK_SECRET_KEY --worker <worker-name> --text "sk_live_xxx" --type secret_text
+cf workers secrets update CLERK_PUBLISHABLE_KEY --worker <worker-name> --text "pk_live_xxx" --type secret_text
+# Or upload multiple secrets with a new version:
+cf deploy --secrets-file .env.production
+
+# Existing Wrangler projects
 wrangler secret put CLERK_SECRET_KEY
 wrangler secret put CLERK_PUBLISHABLE_KEY
 ```
@@ -698,7 +844,88 @@ Add to URL: `?__clerk_testing_token=[token]`
 
 ## Development Commands
 
-### Wrangler CLI Reference
+### Cloudflare CLI (`cf`) Reference
+Documentation: https://developers.cloudflare.com/cf/ | Coding agents: https://developers.cloudflare.com/cf/agents/
+
+```bash
+# ============================================================================
+# AGENT COMMAND & DOCS DISCOVERY
+# ============================================================================
+cf cli search "create a D1 database"        # Find commands locally (JSON, no auth needed)
+cf schema d1 create                         # Inspect exact API request/flags
+cf docs search "workers static assets"      # Search live Cloudflare docs (no auth needed)
+cf d1 create --name my-db --dry-run         # Preview any command safely without sending
+
+# ============================================================================
+# PROJECT SETUP & AUTOMATIC CONFIGURATION
+# ============================================================================
+cf init my-app                              # Create a new Workers project
+cf init .                                   # Auto-configure existing project (generates cloudflare.config.ts)
+cf migrate --dry-run                        # Preview migrating an existing Wrangler project
+cf migrate                                  # Convert wrangler.jsonc/toml -> cloudflare.config.ts
+
+# ============================================================================
+# LOCAL DEVELOPMENT & BUILD
+# ============================================================================
+cf dev                                      # Start local dev server (Local Explorer at /cdn-cgi/local/explorer)
+cf dev --port 3000                          # Custom port
+cf dev --mode staging                       # Evaluate function-form cloudflare.config.ts for staging mode
+cf build                                    # Build to .cloudflare/output/v1/
+
+# ============================================================================
+# DEPLOYMENT & PREVIEWS
+# ============================================================================
+cf deploy                                   # Build and deploy Worker to Cloudflare
+cf deploy ./dist                            # Deploy prebuilt static assets directory directly
+cf deploy --dry-run                         # Build and validate without uploading
+cf deploy --mode staging                    # Deploy staging mode
+cf deploy --prebuilt --mode production      # Deploy existing .cloudflare/output/v1/ in CI
+cf deploy --secrets-file .env.production    # Upload secrets along with a new Worker version
+cf previews deploy                          # Deploy a branch Worker Preview
+
+# ============================================================================
+# D1, KV, R2, QUEUES & HYPERDRIVE
+# Note: --local works for KV keys, D1 raw/migrations, and R2 objects
+# ============================================================================
+cf d1 create --name <db-name>
+cf d1 list
+cf d1 raw <database-id> --sql "SELECT 1" --local
+cf d1 query <database-id> --sql "SELECT * FROM users"
+cf d1 migrations create <message>
+cf d1 migrations apply <database-id> --local
+cf d1 migrations list <database-id>
+
+cf kv namespaces create --title <name>
+cf kv namespaces list
+cf kv keys put <key> --namespace-id <id> --body "value" --local
+cf kv keys get <key> --namespace-id <id> --text --local
+cf kv keys list --namespace-id <id> --local
+
+cf r2 buckets create --name <bucket-name>
+cf r2 buckets list
+cf r2 objects put <key> --bucket-name <bucket-name> --file ./myfile.txt --local
+cf r2 objects get <key> --bucket-name <bucket-name> --local
+cf r2 objects list --bucket-name <bucket-name> --local
+
+cf queues create --queue-name <queue-name>
+cf queues list
+cf hyperdrive list
+
+# ============================================================================
+# SECRETS, TYPES, PROFILING, LOGS & AUTH
+# ============================================================================
+cf workers secrets update <NAME> --worker <worker-name> --text "<value>" --type secret_text
+cf workers secrets list --worker <worker-name>
+cf workers types                            # Generate .cloudflare/types/index.d.ts
+cf workers check                            # Profile bundle size & startup time locally
+cf observability tail --worker <worker-name> # Stream live logs (requires Workers Logs enabled)
+
+cf auth login                               # Sign in (use --no-browser over SSH/containers)
+cf auth whoami                              # Verify active account/profile
+cf auth logout                              # Sign out
+```
+
+### Wrangler CLI Reference (Existing Wrangler Projects & Pages)
 Documentation: https://developers.cloudflare.com/workers/wrangler/commands/
 
 ```bash
@@ -1029,28 +1256,29 @@ wrangler logout
 1. **Clone Request** before reading body twice: `const clone = request.clone()`
 2. **nodejs_compat flag** required for most Node.js APIs
 3. **Not all Node.js APIs** available even with nodejs_compat (e.g., `async_hooks`)
-4. **Clerk @clerk/backend** requires BOTH `secretKey` AND `publishableKey`
-5. **D1 batch** for transactions: `await db.batch([stmt1, stmt2])`
-6. **authorizedParties** recommended for Clerk to prevent CSRF attacks
-7. **Clerk Bot Protection** uses Cloudflare Turnstile - blocks automated browser testing (disable in dev: Clerk Dashboard → Configure → Attack protection)
-8. **Sandbox SDK**: `proxyToSandbox()` MUST be called first in fetch handler
-9. **Sandbox SDK** requires Docker running locally for `wrangler dev`
-10. **Sandbox containers** take 2-3 min on first deploy; use `/workspace` for persistent files
-11. **Sandbox preview URLs** require custom domain (not .workers.dev), wildcard DNS, and `normalizeId: true`
-12. **Sandbox `keepAlive: true`** requires explicit `destroy()` call to free resources
+4. **`cf` CLI & `cloudflare.config.ts`**: Requires Node.js 22.18+ (Bun not supported) and `"type": "module"` in `package.json`; do not run `cf init .`, `cf dev`, or `cf deploy` directly in an unmigrated Wrangler project (run `cf migrate` first or keep Wrangler)
+5. **Clerk @clerk/backend** requires BOTH `secretKey` AND `publishableKey`
+6. **D1 batch** for transactions: `await db.batch([stmt1, stmt2])`
+7. **authorizedParties** recommended for Clerk to prevent CSRF attacks
+8. **Clerk Bot Protection** uses Cloudflare Turnstile - blocks automated browser testing (disable in dev: Clerk Dashboard → Configure → Attack protection)
+9. **Sandbox SDK**: `proxyToSandbox()` MUST be called first in fetch handler
+10. **Sandbox SDK** requires Docker running locally for `cf dev` / `wrangler dev`
+11. **Sandbox containers** take 2-3 min on first deploy; use `/workspace` for persistent files
+12. **Sandbox preview URLs** require custom domain (not .workers.dev), wildcard DNS, and `normalizeId: true`
+13. **Sandbox `keepAlive: true`** requires explicit `destroy()` call to free resources
 
 ---
 
 ## Pre-Implementation Checklist
 
 Before writing code:
-- [ ] Detected project language/framework from manifest files
-- [ ] Fetched and read relevant documentation URLs
+- [ ] Detected project language/framework and existing config (`cloudflare.config.ts` vs `wrangler.*`)
+- [ ] Fetched and read relevant documentation URLs (or queried `cf cli search` / `cf docs search`)
 - [ ] Verified current API signatures (especially Clerk SDK)
-- [ ] Created/verified wrangler config with correct binding names
-- [ ] Generated TypeScript types with `wrangler types`
+- [ ] Initialized/verified `cloudflare.config.ts` via `cf init .` (or verified existing `wrangler.jsonc`) with correct binding names
+- [ ] Generated TypeScript types with `cf workers types` (or `wrangler types` for Wrangler projects)
 - [ ] Set up `.dev.vars` for local secrets (both CLERK keys!)
-- [ ] Added `.dev.vars` to `.gitignore`
+- [ ] Added `.dev.vars` and `.cloudflare/` to `.gitignore`
 
 ---
 
@@ -1067,11 +1295,12 @@ Before writing code:
 │   │   ├── schema.ts     # Drizzle schema
 │   │   └── migrations/   # D1 migrations
 │   └── types.ts          # Env interface, shared types
-├── wrangler.jsonc        # Wrangler configuration
+├── cloudflare.config.ts  # Typed Workers configuration (generated by cf init)
+├── vite.config.ts        # Vite + @cloudflare/vite-plugin config
 ├── drizzle.config.ts     # Drizzle config (if using)
 ├── .dev.vars             # Local secrets (gitignored!)
-├── .gitignore            # Must include .dev.vars
-├── package.json
+├── .gitignore            # Must include .dev.vars and .cloudflare/
+├── package.json          # Must include "type": "module" for cloudflare.config.ts
 ├── tsconfig.json
 └── CLAUDE.md             # This file
 ```
